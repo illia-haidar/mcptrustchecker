@@ -112,7 +112,7 @@ export function reviewInstallHook(command: string, files: SourceFile[]): HookRev
   let ownCliOnly = true;
   for (const f of reviewed) {
     for (const c of scanProcessCalls(fileCtxOf(f)).calls) {
-      const own = (c.program === '<node>' || /^(?:node|python3?|sys\.executable)$/.test(c.program)) && c.shape.startsWith('fixed-program');
+      const own = (c.program === '<node>' || c.program === '<python>' || /^(?:node|python3?|sys\.executable)$/.test(c.program)) && c.shape.startsWith('fixed-program');
       if (!own) {
         ownCliOnly = false;
         programs.add(c.program);

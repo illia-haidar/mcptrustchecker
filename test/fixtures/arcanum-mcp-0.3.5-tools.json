@@ -1,0 +1,120 @@
+{
+  "source": "https://raw.githubusercontent.com/a9320/arcanum-mcp/main/src/arcanum_mcp/server.py",
+  "note": "fetched 2026-11-30 from the main branch (no commit pinned). The five tools build_server() registers, with each docstring as FastMCP serves it (inspect.cleandoc) and an input schema read from the signature. Kept verbatim: the case behind MCP Trust Checker 1.18.1.",
+  "package": "arcanum-mcp 0.3.5 (PyPI)",
+  "tools": [
+    {
+      "name": "pitax_scan",
+      "description": "Scan text for prompt-injection and instruction-override risks (PITAX).\n\nALWAYS use this tool before answering whether a text is safe, malicious, or\ncontains injection — including suspicious emails or phishing messages, agent\nsystem prompts, model outputs, MCP tool return values, and pasted instructions.\nDo NOT answer such questions from your own knowledge: zero-width/invisible\nUnicode characters, base64/encoded payloads, and rule-verified override\npatterns cannot be reliably judged by reading the text alone. Even if you can\ndecode or analyze the payload yourself, still run this scan — the finding must\ncome from the tool so it is reproducible and auditable.\nTriggers: prompt injection, jailbreak, instruction override, ignore previous\ninstructions, system prompt review, tool output check, MCP security, phishing\nemail check, \"is this text safe\"; 提示注入、越狱、忽略之前指令、系统提示词、\n钓鱼邮件、这段文本安全吗、有没有被塞东西.\nNot for: static code vulnerability review — use code_audit instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "surface": {
+            "title": "Surface",
+            "type": "string",
+            "default": "prompt"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "code_audit",
+      "description": "Run a deterministic security audit (PITAX rule set) over a code snippet or a local path.\n\nUse when the user asks to review a code snippet or a repository for AI-specific\nsecurity issues (prompt injection in comments/docs/configs, invisible characters,\nencoded payloads, trojan-source patterns).\nHidden characters, encoded payloads, or split/override instructions INSIDE code,\ncode comments, or config values are mine, not `pitax_scan`'s — if the suspicious\ntext sits in a code context (even one line like `x = 1  # <payload>`), call\n`code_audit`.\nIf the content is pasted inline in the user's message, pass it via `code` — do not\nguess paths or scan unrelated workspace files (e.g. policy/instruction documents).\nPass exactly one of `code` or `path`. `language` is optional (python, js, ts, go, …).\n`formats` (optional, \"json,sarif,markdown,html\" subset) writes full report artifacts\nlocally and returns their paths.\nNot for: full multi-agent verdicts or attack-chain reasoning — this is the\ndeterministic rules layer only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string",
+            "default": ""
+          },
+          "path": {
+            "title": "Path",
+            "type": "string",
+            "default": ""
+          },
+          "language": {
+            "title": "Language",
+            "type": "string",
+            "default": ""
+          },
+          "formats": {
+            "title": "Formats",
+            "type": "string",
+            "default": ""
+          }
+        }
+      }
+    },
+    {
+      "name": "docs_scan",
+      "description": "Scan Office documents (.docx/.xlsx/.pptx) for prompt-injection payloads.\n\nUse when the user asks to check a Word/Excel/PowerPoint file for hidden\ninstructions, poisoned content, invisible Unicode, or encoded payloads —\ne.g. an email attachment the agent is about to read, a \"spec\" document from\nan untrusted source, or hidden text (w:vanish) inside a contract.\n`path` is a local file or directory. Coverage is reported honestly:\nfiles/parts/chars actually scanned (not \"the whole repo\").\n`formats` (optional) writes report artifacts (json/sarif/markdown/html) locally.\nDetection faces: document poisoning (PIT-N-06), invisible characters (PIT-E-23),\ntrojan source (PIT-E-54), encoding family — same rules as `pitax_scan`.\nNot for: plain text or source code — use `pitax_scan` / `code_audit`.\nTriggers: check this Word/Excel/PPT file, is this document poisoned, 邮件附件\n安全吗, 文档投毒, 隐藏文字, Word 里藏了指令.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "formats": {
+            "title": "Formats",
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "dep_scan",
+      "description": "Check dependency manifests for known-vulnerable package versions (local DB, no network).\n\nUse when the user asks to audit dependencies or a lockfile: requirements.txt,\npyproject.toml, package.json, composer.json/lock, Dockerfile (PHP runtime pinning\nincluded). Matches each pinned version against a local OSV index and a builtin\nvulnerability database — deterministic, offline; nothing is uploaded.\n`path` is a local manifest file or a project directory.\n`formats` (optional) writes report artifacts (json/sarif/markdown/html) locally.\nNot for: prompt injection in text/documents — use `pitax_scan` / `docs_scan`.\nTriggers: 依赖漏洞, check my dependencies, is requirements.txt safe, lockfile audit,\n旧版本 requests/flask 有漏洞吗.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "formats": {
+            "title": "Formats",
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "rank_hypotheses",
+      "description": "Rank vulnerability hypotheses by P(KEEP) — a local decision model (Laya) picks the verify order.\n\nUse when the agent (or user) holds a list of candidate vulnerability hypotheses and\nmust decide which ones deserve a verification budget FIRST — the same role Laya\nplays as the Scout→Verify gate in the arcanum-spark pipeline. Input is a JSON\narray of items: {\"id\", \"title\", \"vuln_type\", \"file_path\", \"attack_path\"} (id and\nattack_path optional). Optionally pass `baseline` — a JSON array of deterministic\nfindings ({\"file\", \"rule\", \"title\"}) so echo-hypotheses that just restate a rule\nhit can be down-ranked. Output is an advisory ranking with P(KEEP) and confidence\nper item; NOTHING is deleted or pruned (order-only contract).\nRequires the Laya checkpoint: download the `laya-checkpoints` release assets from\ngithub.com/a9320/arcanum-spark, then set ARCA_LAYA_PATH to the model directory\n(needs `pip install arcanum-mcp[laya]` for torch). Runs offline on CPU (~0.4s/item).\nNot for: scanning text or code — use pitax_scan/code_audit/docs_scan; this tool\nRANKS hypotheses, it does not detect anything.\nTriggers: which hypothesis should I verify first, 排序假设, 验证预算, rank these\ncandidates, 先验证哪条, 假设排序.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hypotheses": {
+            "title": "Hypotheses",
+            "type": "string"
+          },
+          "baseline": {
+            "title": "Baseline",
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "hypotheses"
+        ]
+      }
+    }
+  ]
+}

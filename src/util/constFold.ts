@@ -20,8 +20,8 @@ export type Folded =
   | { kind: 'literal'; values: string[] }
   /** A path inside the package itself, anchored at the module's own directory. */
   | { kind: 'own-path'; value: string }
-  /** The running interpreter: `process.execPath` / `sys.executable`. */
-  | { kind: 'exec-path' }
+  /** The running interpreter: `process.execPath` (Node) / `sys.executable` (`python: true`). */
+  | { kind: 'exec-path'; python?: boolean }
   /** An array/list literal; `dynamic` when it has a spread or unknown element. */
   | { kind: 'array'; elements: Folded[]; dynamic: boolean }
   | { kind: 'unknown'; why?: string };
@@ -63,7 +63,7 @@ export function describeFolded(f: Folded): string {
     case 'own-path':
       return f.value === '.' ? '<this package file>' : `<package>/${f.value.replace(/^\.?\/?/, '')}`;
     case 'exec-path':
-      return '<node>';
+      return f.python ? '<python>' : '<node>';
     case 'array':
       return `[${f.elements.map(describeFolded).join(', ')}${f.dynamic ? ', …' : ''}]`;
     default:
@@ -148,7 +148,8 @@ function primary(ctx: FileCtx, e: string, scope: FoldScope | undefined, depth: n
     return { kind: 'unknown', why: e };
   }
 
-  if (e === 'process.execPath' || e === 'sys.executable' || e === 'process.argv[0]' || e === 'process.argv0') return { kind: 'exec-path' };
+  if (e === 'sys.executable') return { kind: 'exec-path', python: true };
+  if (e === 'process.execPath' || e === 'process.argv[0]' || e === 'process.argv0') return { kind: 'exec-path' };
   if (/^import\.meta\.(?:url|dirname|filename)$/.test(e)) return { kind: 'own-path', value: '.' };
 
   // `x.href` / `x.pathname` / `x.toString()` / `x.parent` / `x.resolve()` keep the value's nature.
@@ -295,7 +296,7 @@ function unionScalar(a: Folded, b: Folded): Folded {
   if (a.kind === 'unknown' || b.kind === 'unknown') return UNKNOWN;
   if (a.kind === 'own-path' && b.kind === 'own-path') return a;
   if (a.kind === 'literal' && b.kind === 'literal') return { kind: 'literal', values: dedupe([...a.values, ...b.values]) };
-  if (a.kind === 'exec-path' && b.kind === 'exec-path') return a;
+  if (a.kind === 'exec-path' && b.kind === 'exec-path' && a.python === b.python) return a;
   if (isConst(a) && isConst(b)) return { kind: 'literal', values: dedupe([describeFolded(a), describeFolded(b)]) };
   return UNKNOWN;
 }

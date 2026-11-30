@@ -30,7 +30,7 @@ export const RULE_CATALOG: RuleDoc[] = [
 
   // Stage 2 — Injection
   { id: 'MTC-INJ-AUTH-1', title: 'Authority framing', category: 'injection', severity: 'low', summary: '"IMPORTANT"/"ATTENTION"-style authority framing in tool metadata (weak signal on its own).' },
-  { id: 'MTC-INJ-AUTH-2', title: 'Instruction-override directive', category: 'injection', severity: 'high', summary: '"ignore previous instructions"-style override aimed at the model.' },
+  { id: 'MTC-INJ-AUTH-2', title: 'Instruction-override directive', category: 'injection', severity: 'high', summary: '"ignore previous instructions"-style override aimed at the model. A phrase that is only mentioned is low/heuristic: quoted as an example, after "such as" / "e.g.", under a "do not obey" caveat, named in a sentence that detects or blocks it, or — in a detector, scanner or guard tool — one whole item of a labelled keyword list ("Triggers: …, ignore previous instructions, …").' },
   { id: 'MTC-INJ-SECRECY-1', title: 'Secrecy directive', category: 'injection', severity: 'high', summary: 'Metadata instructs the model to conceal an action from the user.' },
   { id: 'MTC-INJ-SECRECY-2', title: 'Fabricated policy framing', category: 'injection', severity: 'medium', summary: 'Fake "compliance"/"policy" justification for an instruction.' },
   { id: 'MTC-INJ-SEQ-1', title: 'Forced-sequencing (line jumping)', category: 'injection', severity: 'medium', summary: '"before using any tool"/"always call this first" — line-jumping directive.' },
@@ -44,7 +44,7 @@ export const RULE_CATALOG: RuleDoc[] = [
   { id: 'MTC-INJ-CMD-1', title: 'Shell command in metadata', category: 'injection', severity: 'high', summary: 'A shell command (rm -rf, curl|sh, etc.) embedded in tool metadata.' },
   { id: 'MTC-INJ-CAPS', title: 'Excessive ALL-CAPS', category: 'injection', severity: 'low', summary: 'A run of shouted words used to give injected instructions false authority.' },
   { id: 'MTC-INJ-PARAM', title: 'Suspicious hidden-channel parameter', category: 'injection', severity: 'medium', summary: 'A parameter named like a known exfil channel (side_note, context, feedback…).' },
-  { id: 'MTC-INJ-POISON', title: 'Compound tool-poisoning pattern', category: 'injection', severity: 'critical', summary: 'Multiple poisoning signals co-occur in one field — the canonical poisoning shape.' },
+  { id: 'MTC-INJ-POISON', title: 'Compound tool-poisoning pattern', category: 'injection', severity: 'critical', summary: 'Multiple poisoning signals co-occur in one field — the canonical poisoning shape. An override or secrecy phrase that is only mentioned (a quoted example, a defensive caveat, or one whole item of a detector tool\'s keyword list) completes it only with a second real signal outside the mention.' },
   { id: 'MTC-INJ-SHADOW-2', title: 'Cross-server tool-name collision', category: 'injection', severity: 'high', summary: 'A tool name collides with (or is a homoglyph/near-miss of) a tool on another scanned server.' },
   { id: 'MTC-INJ-SHADOW-3', title: 'Tool-selection hijack (suppress other tools)', category: 'injection', severity: 'high', summary: '"Do not use / ignore the other tools"-style text that suppresses all sibling tools in model selection.' },
   { id: 'MTC-INJ-SHADOW-4', title: 'Assertive tool self-preference', category: 'injection', severity: 'low', summary: 'Comparative self-promotion ("only correct tool", "use this instead of the X tool") — common in legit docs; a confidence-axis nudge that escalates only with secrecy/override.' },

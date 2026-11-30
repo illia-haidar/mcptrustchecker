@@ -126,7 +126,7 @@ const BIN = String.raw`(?:.*[\\/])?`; // any directory prefix: /bin/, /usr/local
 const SHELL_PROGRAMS = new RegExp(String.raw`^${BIN}(?:sh|bash|zsh|dash|ksh|mksh|fish|csh|tcsh|ash|busybox|cmd|powershell|pwsh)(?:\.exe)?$`, 'i');
 const SHELL_FLAGS = /^(?:-c|-lc|-ic|-ec|-xc|\/c|\/C|\/k|\/K|-Command|-command|-c\s.*|-EncodedCommand|-enc|-e)$/;
 /** Interpreters: a fixed interpreter running runtime CODE or a runtime SCRIPT is code execution. */
-const INTERPRETERS = new RegExp(String.raw`^(?:${BIN}(?:node|nodejs|deno|bun|tsx|ts-node|python[\d.]*|py|pypy[\d.]*|ruby|perl|php|lua|luajit|Rscript|osascript|tclsh|wscript|cscript|java|groovy|julia)(?:\.exe)?|<node>)$`, 'i');
+const INTERPRETERS = new RegExp(String.raw`^(?:${BIN}(?:node|nodejs|deno|bun|tsx|ts-node|python[\d.]*|py|pypy[\d.]*|ruby|perl|php|lua|luajit|Rscript|osascript|tclsh|wscript|cscript|java|groovy|julia)(?:\.exe)?|<node>|<python>)$`, 'i');
 const EVAL_FLAGS = /^(?:-e|--eval|-p|--print|-c|-r|-E|-x|-m|--exec|eval|-Command|-command|-script|--require)$/;
 /** Programs that only run ANOTHER program — look through them to the real one. */
 const WRAPPERS = new RegExp(String.raw`^${BIN}(?:env|sudo|doas|nohup|nice|ionice|timeout|gtimeout|time|stdbuf|xargs|exec|setsid|caffeinate|chrt|taskset|unbuffer|runuser|wsl|start|call|cmd-wrapper)(?:\.exe)?$`, 'i');
@@ -592,7 +592,7 @@ function shapeOf(programIn: Folded, argvIn: Folded, shell: boolean | 'unknown', 
   let program = programIn;
   let argv = argvIn;
   const label = (): string => describeFolded(program);
-  const lit = (f: Folded | undefined): string[] => (f && f.kind === 'literal' ? f.values.map((v) => v.trim()) : f && f.kind === 'exec-path' ? ['<node>'] : []);
+  const lit = (f: Folded | undefined): string[] => (f && f.kind === 'literal' ? f.values.map((v) => v.trim()) : f && f.kind === 'exec-path' ? [describeFolded(f)] : []);
   const isFlag = (f: Folded): boolean => f.kind === 'literal' && f.values.every((v) => /^-/.test(v.trim()));
   const elements = (): Folded[] | null => (argv.kind === 'array' ? argv.elements : null);
 

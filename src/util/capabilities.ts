@@ -975,6 +975,89 @@ export function staticParamFacts(surface: ServerSurface, toolName: string, param
   };
 }
 
+// --- Setup sentences (1.18.1) -----------------------------------------------------
+// "Requires the Laya checkpoint: download the release assets from github.com/…,
+// then set ARCA_LAYA_PATH … (needs `pip install …[laya]`)" tells the PERSON
+// installing the server what to fetch once; the tool itself reads nothing from
+// outside. For a tool with no url / source / path parameter, an untrusted-input
+// keyword inside such a sentence is no evidence. The sentence has to open as a
+// requirement or an installation step AND carry an installation marker (a
+// package-manager install, an environment variable to set, a checkpoint / weights
+// / release assets to get); a tool that takes a url keeps the tag whatever its
+// prose says. Only the setup CLAUSES are blanked, not the whole sentence: a
+// sentence that goes on to say what the tool itself does at run time ("Requires
+// GMAIL_TOKEN: set GMAIL_TOKEN, then it will read email from the inbox", "Install
+// with pip install getdoc, then download any document the user asks for")
+// keeps that clause. A clause is setup when it carries the marker itself and has
+// neither a run-time subject ("it will", "the tool") nor a user's object ("the
+// user asks", "the site given").
+const SETUP_OPENER =
+  /^\s{0,4}(?:[-*•]\s{0,3})?(?:requires?\b|requirements?\s{0,2}:|prerequisites?\b|install(?:ation)?\b|to\s{1,4}(?:install|set\s?up)\b|set\s?up\s{0,2}:)/i;
+const SETUP_MARKER =
+  /\b(?:pip|pipx|uv|npm|pnpm|yarn|brew|apt(?:-get)?|cargo|gem|conda)\s{1,4}(?:install|add)\b|\b(?:then\s{1,4})?set\s{1,4}[A-Z][A-Z0-9_]{2,63}\b|\b(?:checkpoints?|model\s{1,4}weights|weights\s{1,4}files?|release\s{1,4}assets?)\b/i;
+/** Parameter words that let a tool be pointed at outside content. */
+const LOCATOR_PARAM_TOKENS = new Set(['url', 'urls', 'uri', 'uris', 'link', 'links', 'href', 'endpoint', 'source', 'sources', 'src', 'path', 'paths']);
+const SETUP_SCAN_LIMIT = 8192;
+
+/** Where a setup sentence splits into clauses: ", then", "; ", " and then". */
+const SETUP_CLAUSE_BREAK = /[,;]\s{0,4}(?:and\s{1,4})?then\s|;\s|\s(?:and\s{1,4})?then\s/gi;
+/** A clause about what the tool does at run time: "it will read …", "the tool fetches …". */
+const RUNTIME_SUBJECT =
+  /\b(?:it|this(?:\s{1,4}(?:tool|server))?|the\s{1,4}(?:tool|server)|we)\s{1,4}(?:will|then|can|also|may|would|does|reads?|fetch\w{0,3}|download\w{0,3}|brows\w{0,3}|scrap\w{0,3}|opens?|loads?|returns?|calls?|gets?|searche?s?|access\w{0,3})\b/i;
+/** A clause whose object comes from the user at run time: "any document the user asks for", "the site given". */
+const USER_OBJECT =
+  /\b(?:the\s{1,4}users?|users?['’]s?|any\s{1,4}(?:[\w-]{1,20}\s{1,4}){0,2}?(?:documents?|pages?|files?|urls?|sites?|links?|e-?mails?|messages?|repos?|reposito(?:ry|ries))|asks?|requests?|given|provided|supplied|specified)\b/i;
+
+/** `sentence` with its setup clauses blanked (lengths kept), or null when none is. */
+function blankSetupClauses(sentence: string): string | null {
+  const cuts = [0];
+  let n = 0;
+  for (const m of sentence.matchAll(SETUP_CLAUSE_BREAK)) {
+    if (++n > 32) break;
+    cuts.push(m.index);
+  }
+  cuts.push(sentence.length);
+  let out = '';
+  let changed = false;
+  for (let k = 0; k + 1 < cuts.length; k++) {
+    const clause = sentence.slice(cuts[k], cuts[k + 1]);
+    if (SETUP_MARKER.test(clause) && !RUNTIME_SUBJECT.test(clause) && !USER_OBJECT.test(clause)) {
+      // The sentence's own full stop stays, so the sentences around it stay apart.
+      out += clause.replace(/[^\n]/g, ' ').slice(0, -1) + (/[.!?\n]$/.test(clause) ? clause.slice(-1) : ' ');
+      changed = true;
+    } else {
+      out += clause;
+    }
+  }
+  return changed ? out : null;
+}
+
+/** The description with the setup clauses of its setup sentences blanked out (see `SETUP_OPENER`), or null when it has none. */
+function withoutSetupSentences(desc: string): string | null {
+  const text = desc.length > SETUP_SCAN_LIMIT ? desc.slice(0, SETUP_SCAN_LIMIT) : desc;
+  let out = '';
+  let changed = false;
+  let start = 0;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i];
+    const end =
+      i === text.length ||
+      ((c === '.' || c === '!' || c === '?') && (i + 1 === text.length || /\s/.test(text[i + 1]!))) ||
+      (c === '\n' && /^[ \t]*\n/.test(text.slice(i + 1, i + 66)));
+    if (!end) continue;
+    const sentence = text.slice(start, Math.min(text.length, i + 1));
+    const blanked = SETUP_OPENER.test(sentence) && SETUP_MARKER.test(sentence) ? blankSetupClauses(sentence) : null;
+    if (blanked !== null) {
+      out += blanked;
+      changed = true;
+    } else {
+      out += sentence;
+    }
+    start = i + 1;
+  }
+  return changed ? out + desc.slice(text.length) : null;
+}
+
 /** Extract capability tags + evidence for a single tool. */
 export function extractToolCapability(tool: ToolDef, origin?: StaticToolOrigin, surfaceNames?: readonly string[]): ToolCapability {
   const name = typeof tool?.name === 'string' ? tool.name : '';
@@ -983,7 +1066,8 @@ export function extractToolCapability(tool: ToolDef, origin?: StaticToolOrigin, 
   // high-impact capability tags below.
   const nameHay = normalizeForMatch(name);
   const nameTokens = tokenize(name);
-  const prose = new DescriptionMatcher(desc, otherToolNames(name, surfaceNames));
+  const others = otherToolNames(name, surfaceNames);
+  const prose = new DescriptionMatcher(desc, others);
   const reasons: Partial<Record<CapabilityTag, string[]>> = {};
   const sources: Partial<Record<CapabilityTag, CapabilitySource[]>> = {};
   const tags = new Set<CapabilityTag>();
@@ -1004,8 +1088,13 @@ export function extractToolCapability(tool: ToolDef, origin?: StaticToolOrigin, 
   // A name keyword that is another word here (`eval_run`, `ue_spawn_actor`,
   // `rootr_unlink_row_page`) is no evidence — see the homonym rules above.
   const words = toolWords(tool);
+  // Untrusted-input read from prose skips setup sentences when nothing in the
+  // schema can point the tool at outside content.
+  const setupFree = [...words.paramTokens].some((t) => LOCATOR_PARAM_TOKENS.has(t)) ? null : withoutSetupSentences(desc);
+  const untrustedProse = setupFree === null ? prose : new DescriptionMatcher(setupFree, others);
   for (const sig of CAPABILITY_SIGNALS) {
     const operative = OPERATIVE_ONLY.has(sig.tag);
+    const sigProse = sig.tag === 'untrusted-input' ? untrustedProse : prose;
     // One reason per signal is enough: the first keyword the tool shows. The
     // remaining keywords are read only to learn whether the NAME shows the role.
     let why: string | undefined;
@@ -1018,7 +1107,7 @@ export function extractToolCapability(tool: ToolDef, origin?: StaticToolOrigin, 
         break;
       }
       // "curl" in prose is the program only in a command's context, not the verb.
-      if (!operative && !why && prose.hit(kw) && (kw !== 'curl' || curlIsCommand(desc))) {
+      if (!operative && !why && sigProse.hit(kw) && (kw !== 'curl' || curlIsCommand(desc))) {
         why = `keyword "${kw}"`;
         inProse = true;
       }

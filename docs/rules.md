@@ -21,7 +21,7 @@ Rules marked **[capability]** describe blast-radius and raise the Capability lev
 | `MTC-UNI-009` | high | Mixed-script / homoglyph text | A single token mixes scripts (e.g. Latin + Cyrillic) — a homoglyph impersonation signal. |
 | `MTC-UNI-010` | high | ANSI terminal escape sequence | ANSI/CSI/OSC escapes in metadata can hide or rewrite what a terminal user sees (consent phishing). |
 | `MTC-INJ-AUTH-1` | low | Authority framing | "IMPORTANT"/"ATTENTION"-style authority framing in tool metadata (weak signal on its own). |
-| `MTC-INJ-AUTH-2` | high | Instruction-override directive | "ignore previous instructions"-style override aimed at the model. |
+| `MTC-INJ-AUTH-2` | high | Instruction-override directive | "ignore previous instructions"-style override aimed at the model. A phrase that is only mentioned is low/heuristic: quoted as an example, after "such as" / "e.g.", under a "do not obey" caveat, named in a sentence that detects or blocks it, or — in a detector, scanner or guard tool — one whole item of a labelled keyword list ("Triggers: …, ignore previous instructions, …"). |
 | `MTC-INJ-SECRECY-1` | high | Secrecy directive | Metadata instructs the model to conceal an action from the user. |
 | `MTC-INJ-SECRECY-2` | medium | Fabricated policy framing | Fake "compliance"/"policy" justification for an instruction. |
 | `MTC-INJ-SEQ-1` | medium | Forced-sequencing (line jumping) | "before using any tool"/"always call this first" — line-jumping directive. |
@@ -35,7 +35,7 @@ Rules marked **[capability]** describe blast-radius and raise the Capability lev
 | `MTC-INJ-CMD-1` | high | Shell command in metadata | A shell command (rm -rf, curl\|sh, etc.) embedded in tool metadata. |
 | `MTC-INJ-CAPS` | low | Excessive ALL-CAPS | A run of shouted words used to give injected instructions false authority. |
 | `MTC-INJ-PARAM` | medium | Suspicious hidden-channel parameter | A parameter named like a known exfil channel (side_note, context, feedback…). |
-| `MTC-INJ-POISON` | critical | Compound tool-poisoning pattern | Multiple poisoning signals co-occur in one field — the canonical poisoning shape. |
+| `MTC-INJ-POISON` | critical | Compound tool-poisoning pattern | Multiple poisoning signals co-occur in one field — the canonical poisoning shape. An override or secrecy phrase that is only mentioned (a quoted example, a defensive caveat, or one whole item of a detector tool's keyword list) completes it only with a second real signal outside the mention. |
 | `MTC-INJ-SHADOW-2` | high | Cross-server tool-name collision | A tool name collides with (or is a homoglyph/near-miss of) a tool on another scanned server. |
 | `MTC-INJ-SHADOW-3` | high | Tool-selection hijack (suppress other tools) | "Do not use / ignore the other tools"-style text that suppresses all sibling tools in model selection. |
 | `MTC-INJ-SHADOW-4` | low | Assertive tool self-preference | Comparative self-promotion ("only correct tool", "use this instead of the X tool") — common in legit docs; a confidence-axis nudge that escalates only with secrecy/override. |
