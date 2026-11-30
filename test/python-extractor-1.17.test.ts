@@ -802,7 +802,9 @@ test('hostile: per-name work stays bounded — loops and wrapper callers over th
       calls += `reg${Math.floor(k / 200) % 40}(a${k})\n`;
     }
     const files = [f('server.py', HEAD + defs + consts + calls)];
-    timed('wrapper callers', () => extractToolsFromSource(files), 2000);
+    // The budget is there to catch a blow-up far beyond a linear pass, not a slow
+    // CI runner: shared macOS runners and a busy machine took 2.0–3.5 s here.
+    timed('wrapper callers', () => extractToolsFromSource(files), 8000);
     const x = extractToolsFromSource(files);
     assert.deepEqual(x.tools, []);
     assert.deepEqual(x.truncated, ['server.py']);
